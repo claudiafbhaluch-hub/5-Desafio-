@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Maio Amarelo</title>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    background: #fff200;
+    padding: 20px;
+}
+
+h1 { color: #d40511; }
+
+button {
+    padding: 12px;
+    margin: 10px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+}
+
+.option {
+    display: block;
+    margin: 10px auto;
+    width: 70%;
+    background: white;
+    border: 2px solid #d40511;
+}
+
+.correct { background: green; color: white; }
+.wrong { background: red; color: white; }
+
+#nextButton {
+    background: #d40511;
+    color: white;
+}
+
+#timer {
+    font-size: 20px;
+    margin: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚦 Quiz Maio Amarelo</h1>
+
+<input id="playerName" placeholder="Seu nome">
+<button onclick="startQuiz()">Começar</button>
+
+<div id="timer"></div>
+
+<div id="quiz" style="display:none;">
+    <div id="question"></div>
+    <div id="options"></div>
+    <button id="nextButton">Próxima</button>
+</div>
+
+<div id="result"></div>
+<div id="ranking"></div>
+
+<script type="module">
+
+// 🔥 COLE AQUI SUA CONFIG DO FIREBASE
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit } 
+from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "COLE_AQUI",
+  authDomain: "COLE_AQUI",
+  projectId: "COLE_AQUI",
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// QUIZ
+const questions = [
+    { question: "Cor de alerta?", options: ["Vermelho","Amarelo","Verde"], answer:"Amarelo"},
+    { question: "Faixa contínua?", options:["Ultrapassar","Proibido","Livre"], answer:"Proibido"},
+    { question: "Maio Amarelo?", options:["Acidentes","Velocidade","Multas"], answer:"Acidentes"},
+    { question: "Celular dirigindo?", options:["Sim","Não"], answer:"Não"},
+    { question: "Cinto?", options:["Só motorista","Todos"], answer:"Todos"}
+];
+
+let current = 0;
+let score = 0;
+let timer;
+let timeLeft = 10;
+let playerName = "";
+
+function startQuiz(){
+    playerName = document.getElementById("playerName").value;
+    if(!playerName) return alert("Digite seu nome");
+
+    document.getElementById("quiz").style.display="block";
+    showQuestion();
+}
+
+function showQuestion(){
+    resetTimer();
+
+    document.getElementById("question").innerText = questions[current].question;
+    const optionsDiv = document.getElementById("options");
+    optionsDiv.innerHTML = "";
+
+    questions[current].options.forEach(opt=>{
+        const btn = document.createElement("button");
+        btn.innerText = opt;
+        btn.className = "option";
+
+        btn.onclick = ()=>{
+            clearInterval(timer);
+
+            if(opt === questions[current].answer){
+                score++;
+                btn.classList.add("correct");
+            } else {
+                btn.classList.add("wrong");
+            }
+        };
+
+        optionsDiv.appendChild(btn);
+    });
+}
+
+function resetTimer(){
+    timeLeft = 10;
+    document.getElementById("timer").innerText = "⏱ "+timeLeft;
+
+    clearInterval(timer);
+
+    timer = setInterval(()=>{
+        timeLeft--;
+        document.getElementById("timer").innerText = "⏱ "+timeLeft;
+
+        if(timeLeft <= 0){
+            clearInterval(timer);
+            next();
+        }
+    },1000);
+}
+
+document.getElementById("nextButton").onclick = next;
+
+function next(){
+    current++;
+    if(current < questions.length){
+        showQuestion();
+    } else {
+        finishQuiz();
+    }
+}
+
+async function finishQuiz(){
+    document.getElementById("quiz").style.display="none";
+
+    await addDoc(collection(db, "ranking"), {
+        name: playerName,
+        score: score
+    });
+
+    showRanking();
+}
+
+async function showRanking(){
+    const q = query(collection(db, "ranking"), orderBy("score","desc"), limit(5));
+    const snapshot = await getDocs(q);
+
+    let html = `<h2>🏆 Ranking</h2>`;
+
+    snapshot.forEach(doc=>{
+        const d = doc.data();
+        html += `<p>${d.name} - ${d.score}</p>`;
+    });
+
+    html += `<br><button onclick="location.reload()">Jogar novamente</button>`;
+
+    document.getElementById("ranking").innerHTML = html;
+}
+
+</script>
+
+</body>
+</html>
